@@ -49,7 +49,7 @@ wand source status --check     # exit nonzero if any swap is active
 source = "../some-repo/modules/vpc"
 ```
 
-Scope is recursive from the current directory, skipping `.terraform` and nested git trees (linked worktrees and submodules below the current directory). Run `wand` inside a worktree to act on that worktree only. Use `--dir <path>` on any subcommand to narrow it to one directory, without recursion.
+Scope is recursive from the current directory, skipping `.terraform` and linked git worktrees below the current directory (submodules are walked). Run `wand` inside a worktree to act on that worktree only. Use `--dir <path>` on any subcommand to narrow it to one directory, without recursion.
 
 Sources with no `//path` resolve to the repo directory itself, and the `ssh://`, `https://` and `git::` forms all work. `local` validates every source before writing anything. `remote` only removes a local-path line it can positively identify, so it reports a hand-edited block instead of deleting it. Both directions are idempotent, which makes `remote` safe to run before every commit and `--check` usable as a pre-commit hook. `--check` also fails on a block that can no longer be verified.
 
