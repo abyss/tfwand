@@ -11,8 +11,9 @@ import (
 )
 
 // Local swaps every pinned git module source in files to a local relative path
-// pointing at a sibling checkout. It validates every source before writing any file.
-func Local(files []string) error {
+// pointing at a sibling checkout of the main worktree, or at a WithCheckouts
+// override. It validates every source before writing any file.
+func Local(files []string, opts ...Option) error {
 	if len(files) == 0 {
 		color.Yellow("No .tf files found.")
 		return nil
@@ -24,7 +25,7 @@ func Local(files []string) error {
 		locals  map[int]string
 	}
 
-	r := newResolver()
+	r := newResolver(opts...)
 	datas := make([]fileData, 0, len(files))
 	var problems []Problem
 
@@ -58,6 +59,10 @@ func Local(files []string) error {
 		}
 		return fmt.Errorf("%d source(s) could not be resolved, no files modified:\n%s",
 			len(problems), strings.Join(msgs, "\n"))
+	}
+
+	if err := r.unusedCheckouts(); err != nil {
+		return fmt.Errorf("%w, no files modified", err)
 	}
 
 	// Pass 2: every source resolved cleanly, safe to write.

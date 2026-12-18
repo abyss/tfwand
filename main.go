@@ -177,25 +177,40 @@ func sourceCmd() *cobra.Command {
 	}
 	cmd.PersistentFlags().StringVar(&dir, "dir", "", "Only process .tf files in this directory (no recursion)")
 
-	cmd.AddCommand(&cobra.Command{
+	var checkouts []string
+	local := &cobra.Command{
 		Use:   "local",
 		Short: "Point sources at local sibling checkouts",
 		Long: `Rewrites every pinned git source under the current directory to a relative path
-pointing at a sibling checkout of that repo. The dependency repo must be cloned
-alongside this repo's git root, in a directory named after the repo. Validates
-every source first; if any sibling checkout is missing, nothing is written.
+pointing at a checkout of that repo. By default the dependency repo must be cloned
+alongside the main checkout of this repo, in a directory named after the repo.
+Inside a linked git worktree, the main checkout is the one the worktree belongs
+to, so the lookup does not depend on where the worktree lives.
+
+Use --checkout <repo>=<path> to name a dependency checkout explicitly, for
+example one of the dependency's own worktrees. It is repeatable and wins over
+the sibling lookup for that repo. Every --checkout repo must match at least one
+source. Validates every source first; if any checkout is missing, nothing is
+written.
 
   wand source local
-  wand source local --dir stacks/prod`,
+  wand source local --dir stacks/prod
+  wand source local --checkout some-repo=../some-repo/.worktrees/feat-x`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			files, err := sourceFiles(dir)
 			if err != nil {
 				return err
 			}
-			return source.Local(files)
+			overrides, err := source.ParseCheckouts(checkouts)
+			if err != nil {
+				return err
+			}
+			return source.Local(files, source.WithCheckouts(overrides))
 		},
-	})
+	}
+	local.Flags().StringArrayVar(&checkouts, "checkout", nil, "Use this directory as the checkout of a repo: <repo>=<path> (repeatable)")
+	cmd.AddCommand(local)
 	cmd.AddCommand(&cobra.Command{
 		Use:   "remote",
 		Short: "Restore sources to their pinned git refs",

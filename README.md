@@ -42,7 +42,7 @@ wand source status             # list active swaps
 wand source status --check     # exit nonzero if any swap is active
 ```
 
-`local` comments out each matched line and adds one pointing at a sibling checkout of that repo, which has to exist alongside your repo's root:
+`local` comments out each matched line and adds one pointing at a sibling checkout of that repo, which has to exist alongside your repo's main checkout (see [Git worktrees](#git-worktrees)):
 
 ```hcl
 # source = "git@github.com:org/some-repo.git//modules/vpc?ref=v1.2.0"
@@ -59,6 +59,40 @@ Sources with no `//path` resolve to the repo directory itself, and the `ssh://`,
 wand source remote
 wand pin repo some-repo v1.3.0
 ```
+
+#### Git worktrees
+
+`wand source local` finds a dependency in the directory next to the **main checkout** of your repo, not next to the directory you run it in. Inside a linked worktree, `wand` asks git for the main checkout (`git worktree list`), so the lookup is the same wherever the worktree lives:
+
+```text
+~/Code/
+├── my-stacks/                  main checkout
+│   └── .worktrees/feat/        linked worktree: run wand here
+└── some-repo/                  dependency, found next to my-stacks
+```
+
+```bash
+cd ~/Code/my-stacks/.worktrees/feat
+wand source local               # for a .tf file at the worktree root: source = "../../../some-repo/modules/vpc"
+```
+
+If the repo is bare, there is no main checkout, so `wand` looks next to the current worktree instead.
+
+To point a source at a dependency checkout that is not next to the main checkout, such as one of the dependency's own worktrees, pass `--checkout <repo>=<path>`. `<repo>` is the repo name in the source URL (`some-repo` for `git@github.com:org/some-repo.git`). `<path>` is the checkout root, absolute or relative to the current directory. The module subpath from the source is appended to it.
+
+```bash
+wand source local --checkout some-repo=../some-repo/.worktrees/feat-x
+wand source local --checkout some-repo="$HOME/Code/some-repo-feat-x" --checkout other-repo=../other-repo
+```
+
+Rules for `--checkout`:
+
+- It is repeatable, one flag per repo.
+- It wins over the sibling lookup for that repo. Repos without an override still use the sibling lookup.
+- Every `--checkout` repo must match at least one source in scope. A name that matches nothing, such as a typo, fails the run and writes nothing.
+- It applies to `local` only. `remote` restores the original git ref and needs no path.
+
+Recursive runs skip nested worktrees. From a main checkout, `wand` does not touch files in `.worktrees/` or `.claude/worktrees/`. Run `wand` inside a worktree to act on that worktree.
 
 ### Plan
 
