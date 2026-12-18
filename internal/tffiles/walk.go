@@ -14,13 +14,18 @@ func isTF(name string) bool {
 	return strings.HasSuffix(name, ".tf")
 }
 
-// WalkFiles walks root and calls fn for every .tf file, skipping .terraform dirs.
+// WalkFiles walks root and calls fn for every .tf file, skipping .terraform dirs
+// and nested git trees (linked worktrees and submodules below root). root itself
+// is always walked, even when it is a linked worktree.
 func WalkFiles(root string, fn func(path string) error) error {
 	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() && d.Name() == ".terraform" {
+			return filepath.SkipDir
+		}
+		if d.IsDir() && path != root && IsNestedTree(path) {
 			return filepath.SkipDir
 		}
 		if d.IsDir() || !isTF(d.Name()) {

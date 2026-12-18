@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/abyss/tfwand/internal/tffiles"
 )
 
 // ChangedDirs runs `git status --porcelain -z` in root and returns a sorted,
@@ -83,13 +85,18 @@ func containsTerraDotDir(path string) bool {
 }
 
 // collectTFDirs walks dir recursively and adds any subdirectory containing
-// .tf files to seen, using paths relative to abs.
+// .tf files to seen, using paths relative to abs. Nested git trees (linked
+// worktrees and submodules) are skipped, including dir itself, because git
+// reports an untracked worktree as one directory entry.
 func collectTFDirs(dir, abs string, seen map[string]struct{}) {
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() && d.Name() == ".terraform" {
+			return filepath.SkipDir
+		}
+		if d.IsDir() && tffiles.IsNestedTree(path) {
 			return filepath.SkipDir
 		}
 		if !d.IsDir() && strings.HasSuffix(d.Name(), ".tf") {
